@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Printer, Ban, Trash2, Pencil, FolderOpen, FileClock, Copy } from 'lucide-react';
 import { api } from '../api/api';
 import BillPrintA5 from '../components/BillPrintA5';

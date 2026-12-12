@@ -10,7 +10,7 @@
     "backup": "node -e \"require('./db/database').backupTo().then(p=>console.log('Backup saved: '+p)).catch(e=>{console.error(e.message);process.exit(1)})\""
   },
   "dependencies": {
-    "better-sqlite3": "^11.5.0",
+    "better-sqlite3": "^13.2.0",
     "express": "^4.21.1",
     "thushara-pos": "file:.."
   }
