@@ -1,0 +1,17 @@
+{
+  "name": "thushara-pos-server",
+  "version": "1.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "import-products": "node db/importProducts.js",
+    "backup": "node -e \"require('./db/database').backupTo().then(p=>console.log('Backup saved: '+p)).catch(e=>{console.error(e.message);process.exit(1)})\""
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.5.0",
+    "express": "^4.21.1",
+    "thushara-pos": "file:.."
+  }
+}
