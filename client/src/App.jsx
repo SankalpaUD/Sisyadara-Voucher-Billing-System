@@ -69,6 +69,10 @@ export default function App() {
             setPendingOpen({ type: 'bill', bill });
             setTab('billing');
           }}
+          onCopyBill={(bill) => {
+            setPendingOpen({ type: 'copy', bill });
+            setTab('billing');
+          }}
           onOpenDraft={(draft) => {
             setPendingOpen({ type: 'draft', draft });
             setTab('billing');

@@ -1,10 +1,10 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Printer, Ban, Trash2, Pencil, FolderOpen, FileClock } from 'lucide-react';
+import { Printer, Ban, Trash2, Pencil, FolderOpen, FileClock, Copy } from 'lucide-react';
 import { api } from '../api/api';
 import BillPrintA5 from '../components/BillPrintA5';
 import { money, formatDateTime, todayLocal, catLabel } from '../utils/format';
 
-export default function HistoryPage({ config, onEditBill, onOpenDraft }) {
+export default function HistoryPage({ config, onEditBill, onCopyBill, onOpenDraft }) {
   const [date, setDate] = useState(todayLocal());
   const [q, setQ] = useState('');
   const [methodFilter, setMethodFilter] = useState('ALL');
@@ -78,6 +78,15 @@ export default function HistoryPage({ config, onEditBill, onOpenDraft }) {
     try {
       const b = await api.bill(id);
       onEditBill?.(b);
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const copyBill = async (id) => {
+    try {
+      const b = await api.bill(id);
+      onCopyBill?.(b);
     } catch (e) {
       setErr(e.message);
     }
@@ -265,6 +274,13 @@ export default function HistoryPage({ config, onEditBill, onOpenDraft }) {
                 <td className="td text-right">{money(b.cash_paid)}</td>
                 <td className="td text-xs no-underline">{b.status === 'VOID' ? <span title={b.void_reason}>VOID</span> : b.voucher_status !== 'NONE' ? b.voucher_status : 'OK'}</td>
                 <td className="td whitespace-nowrap text-right">
+                  <button
+                    title="Copy items into a new bill"
+                    className="btn btn-ghost px-2 py-1 text-emerald-700"
+                    onClick={() => copyBill(b.id)}
+                  >
+                    <Copy className="h-4 w-4" />
+                  </button>{' '}
                   {b.status === 'ACTIVE' && b.voucher_status !== 'RECEIVED' && (
                     <><button title="Edit / update bill" className="btn btn-ghost px-2 py-1 text-blue-600" onClick={() => editBill(b.id)}><Pencil className="h-4 w-4" /></button>{' '}</>
                   )}

@@ -10,6 +10,7 @@ import {
   Save,
   FileClock,
   FolderOpen,
+  Copy,
   X,
 } from 'lucide-react';
 import { api } from '../api/api';
@@ -38,6 +39,7 @@ export default function BillingPage({ config, active = true, pendingOpen, onHand
   const [lastBill, setLastBill] = useState(null);
   const [printNow, setPrintNow] = useState(false);
   const pickerRef = useRef(null);
+  const customerRef = useRef(null);
 
   const percent = Math.min(100, Math.max(0, Number(pct) || 0));
   const effLines = lines.map((l) => ({ ...l, discount_applied: discountOn && l.discount_eligible && l.discount_applied }));
@@ -209,13 +211,87 @@ export default function BillingPage({ config, active = true, pendingOpen, onHand
     }
   };
 
-  // Handle "Open & Update" (draft) or "Edit" (saved bill) triggered from History tab.
+  const copyBillAsNew = async (bill) => {
+    setSaving(true);
+    setError('');
+    try {
+      if (lines.length > 0 && !editingBill) {
+        await persistCurrentDraft().catch(() => {});
+        loadDrafts();
+      }
+      const latestCatalog = catalogItems.length ? catalogItems : await loadCatalog();
+      const byId = new Map(latestCatalog.map((i) => [i.id, i]));
+      const mapped = (bill.items || []).map((it) => {
+        const catItem = it.item_id ? byId.get(it.item_id) : null;
+        const customReduce = !it.discount_applied && it.discount_amount > 0 ? String(r2(it.discount_amount / it.qty)) : '';
+        return {
+          key: crypto.randomUUID(),
+          item_id: it.item_id || null,
+          name: it.name,
+          category: it.category,
+          qty: it.qty,
+          unit_price: it.unit_price,
+          voucher_eligible: catItem ? !!catItem.voucher_eligible : true,
+          discount_eligible: catItem ? !!catItem.discount_eligible : true,
+          discount_applied: !!it.discount_applied,
+          unit_reduce: customReduce,
+        };
+      });
+      setLines(mapped);
+      if (bill.discount_percent > 0) {
+        setDiscountOn(true);
+        setPct(bill.discount_percent);
+      } else {
+        setDiscountOn(false);
+        setPct(config.defaultDiscountPercent);
+      }
+      // Fresh customer name & voucher details for the new customer
+      setCustomer('');
+      setPay({
+        mode: bill.payment_method || 'CASH',
+        voucherBalance: '',
+        voucherAmount: '',
+        voucherRef: '',
+        tendered: '',
+      });
+      setActiveDraftId(null);
+      setEditingBill(null);
+      flashNotice(`Copied ${mapped.length} item(s) from ${bill.bill_number} into a new bill — enter customer name & voucher details.`);
+      setTimeout(() => customerRef.current?.focus(), 60);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const copyLatestBill = async () => {
+    try {
+      if (lastBill?.items?.length) {
+        await copyBillAsNew(lastBill);
+        return;
+      }
+      const recent = await api.bills({ status: 'ACTIVE' });
+      if (!recent.length) {
+        setError('No past bills found to copy.');
+        return;
+      }
+      const full = await api.bill(recent[0].id);
+      await copyBillAsNew(full);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  // Handle "Open & Update" (draft), "Edit" (saved bill), or "Copy" (new bill from past bill) triggered from History tab.
   useEffect(() => {
     if (!pendingOpen) return;
     if (pendingOpen.type === 'draft' && pendingOpen.draft) {
       openDraft(pendingOpen.draft);
     } else if (pendingOpen.type === 'bill' && pendingOpen.bill) {
       loadBillForEdit(pendingOpen.bill);
+    } else if (pendingOpen.type === 'copy' && pendingOpen.bill) {
+      copyBillAsNew(pendingOpen.bill);
     }
     onHandledOpen?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -359,7 +435,7 @@ export default function BillingPage({ config, active = true, pendingOpen, onHand
           </label>
           <input className="input w-20" type="number" min="0" max="100" value={pct} disabled={!discountOn} onChange={(e) => setPct(e.target.value)} />
           <span className="text-xs text-slate-500">% (applies to eligible items only)</span>
-          <input className="input ml-auto w-56" placeholder="Customer / student name (optional)" value={customer} onChange={(e) => setCustomer(e.target.value)} />
+          <input ref={customerRef} className="input ml-auto w-56" placeholder="Customer / student name (optional)" value={customer} onChange={(e) => setCustomer(e.target.value)} />
         </div>
 
         {usingVoucher && ineligible.length > 0 && (
@@ -495,7 +571,7 @@ export default function BillingPage({ config, active = true, pendingOpen, onHand
             )}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               className="btn btn-ghost flex-1"
               onClick={() => {
@@ -504,6 +580,14 @@ export default function BillingPage({ config, active = true, pendingOpen, onHand
               }}
             >
               <RotateCcw className="h-4 w-4" />New / Clear
+            </button>
+            <button
+              className="btn btn-ghost flex-1 text-emerald-700"
+              disabled={saving}
+              onClick={copyLatestBill}
+              title="Copy all items from the most recent bill into a fresh bill"
+            >
+              <Copy className="h-4 w-4" />Copy Last Bill
             </button>
             <button className="btn btn-ghost flex-1" disabled={!lastBill} onClick={() => setPrintNow(true)}>
               <Printer className="h-4 w-4" />Reprint {lastBill?.bill_number}
